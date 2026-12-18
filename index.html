@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>貿易風雲：國貿模型桌遊</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;700;900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+<div class="stage"><div class="board" id="board" aria-label="遊戲棋盤"></div></div>
+<aside class="side">
+<section class="panel"><h2>玩家</h2><div id="players"></div></section>
+<section class="panel"><h2>視角與音效</h2><div class="view"><button class="btn ghost" data-act="view" id="vbtn" aria-pressed="true">切換成平面</button><button class="btn ghost" data-act="rot">旋轉棋盤 90°</button><button class="btn ghost" data-act="snd" id="sbtn" aria-pressed="true">音效：開</button><button class="btn ghost" data-act="reset">重設視角</button></div><p class="hint">3D 模式下，用滑鼠或手指在棋盤上拖曳可以轉動、俯仰視角。</p></section>
+<section class="panel"><h2>貿易日誌</h2><ul class="log" id="log"></ul></section>
+<section class="panel">
+<details><summary>遊戲規則</summary>
+<ul>
+<li>輪流擲兩顆骰子，沿棋盤前進。經過出口起點領 200。</li>
+<li>踩到無主產業格：先答一題國貿模型題，答對才能用售價買下。</li>
+<li>踩到別隊的格子要付過路費；同色產業全部持有時，過路費加倍。</li>
+<li>時事快訊與政策卡會依你持有的產業加減資金。</li>
+<li>關稅與罰款進公庫，停在自由貿易區可領走公庫。</li>
+<li>現金變負數即破產。隨時可按「結算」，以現金加地產價值排名。</li>
+</ul>
+</details>
+<div class="acts"><button class="btn ghost" data-act="end">結算排名</button><button class="btn ghost" data-act="setup">重新開始</button></div>
+</section>
+</aside>
+</div>
+<div class="ov" id="ov" hidden><div class="dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgt"></div></div>
+<script src="game.js"></script>
+</body>
+</html>
