@@ -69,7 +69,59 @@ const C=[
 {t:'被 301 調查',d:'貨物在海關被扣留。',m:'貿易摩擦是專業化的代價。',f:p=>({txt:'前往海關扣留，暫停一回合。',then:()=>{close();jail(p);SFX.jail();render();setTimeout(end,700)}})},
 {t:'航道受阻、運價飆漲',d:'全球航道受阻，運費上升。',m:'運輸成本像關稅一樣，會縮小貿易利得。',f:p=>owns(p,11)?(add(p,100),{txt:'你持有貨櫃航運，運價上漲反而賺 100！'}):pay(p,60)}
 ];
-let S={phase:'setup',view:{d3:1,rz:0,snd:1}},busy=0,setupN=2,spin=0;
+let S={phase:'setup',view:{d3:1,rz:0,snd:1}},busy=0,setupN=2,setupM=20,spin=0;
+/* 額外題庫：{格子編號:[{m,q,o,a,e}]}，每次踩到會輪流出題 */
+const X={
+1:[ // 晶圓代工
+{m:"Rybczynski 定理",q:"Rybczynski 定理討論「某要素增加」的影響時，假設什麼固定不變？",o:["商品相對價格", "各產業產量", "勞動與資本的總量"],a:0,e:"定理是在商品價格不變下，看要素稟賦改變如何影響產量。"},
+{m:"Rybczynski 定理",q:"資本增加 10%，商品價格不變且兩財都生產。資本密集財的產量會增加多少？",o:["超過 10%", "剛好 10%", "不到 10%"],a:0,e:"這是放大效果。資本密集財增加的比例大於資本增加的比例，勞力密集財則減產。"}],
+3:[ // AI 伺服器
+{m:"李嘉圖比較利益",q:"台灣生產 1 台伺服器要放棄 2 單位成衣，他國要放棄 5 單位。誰在伺服器有比較利益？",o:["台灣", "他國", "兩國都沒有"],a:0,e:"台灣的機會成本較低（2 單位比 5 單位少），所以在伺服器有比較利益。"},
+{m:"李嘉圖比較利益",q:"1 台伺服器的機會成本，台灣是 2 單位成衣，他國是 5 單位。兩國都能從貿易獲利時，1 台伺服器的國際價格應落在哪裡？",o:["2 到 5 單位成衣之間", "低於 2 單位成衣", "高於 5 單位成衣"],a:0,e:"國際相對價格介於兩國的機會成本之間，雙方才都能獲利。"}],
+4:[ // 散熱模組
+{m:"特定要素模型",q:"AI 產品價格上漲後，AI 部門特定資本的實質報酬會怎樣？",o:["上升", "下降", "不變"],a:0,e:"更多勞工流入 AI 部門，使該部門特定資本的邊際產量提高，成為明確的贏家。"},
+{m:"特定要素模型",q:"AI 產品價格上漲 10%，傳產品價格不變，名目工資通常會怎樣？",o:["上升，但不到 10%", "上升超過 10%", "下降"],a:0,e:"勞動需求增加使工資上升，但勞工從傳產移入，工資漲幅會小於 AI 產品價格漲幅。"}],
+7:[ // 傳產機台
+{m:"特定要素模型",q:"下列哪一項最符合短期的「特定要素」？",o:["只能用來織布的機台", "可以轉行的一般勞工", "各部門都能用的資金"],a:0,e:"特定要素短期內無法移到其他部門使用。"},
+{m:"特定要素模型",q:"勞工從傳產移到 AI 部門後，留在傳產的勞工，邊際產量會怎樣？",o:["上升", "下降", "不變"],a:0,e:"傳產的機台不變、勞工變少，依邊際報酬遞減，每位勞工的邊際產量反而上升。"}],
+9:[ // 紡織成衣
+{f:"勞動增加",m:"Rybczynski 定理",q:"若增加的是勞動而不是資本，商品價格不變，勞力密集的成衣產量會怎樣？",o:["增加", "減少", "不變"],a:0,e:"勞動增加使勞力密集財增產，資本密集財減產。"},
+{m:"Stolper-Samuelson 定理",q:"長期下，勞力密集財的相對價格下跌，勞工的實質工資會怎樣？",o:["下降", "上升", "不變"],a:0,e:"商品相對價格下跌，會使該財密集使用的要素實質報酬下降。"}],
+10:[ // 觀光餐旅
+{m:"貿易與所得分配",q:"自由貿易使一國整體獲利，代表什麼？",o:["贏家的獲利足以補償輸家，但不一定真的補償", "每個人都變好", "所有產業都會擴張"],a:0,e:"整體利得為正，不代表分配平均，所以仍需要補償或轉型政策。"},
+{m:"不可貿易財",q:"下列哪一項最接近「不可貿易財」？",o:["在地理髮服務", "晶片", "冷凍牛肉"],a:0,e:"理髮通常必須在當地消費，難以運到國外銷售。"}],
+11:[ // 貨櫃航運
+{m:"運輸成本",q:"運輸成本上升時，同一商品在出口國與進口國的價差會怎樣？",o:["擴大", "縮小", "一定變成零"],a:0,e:"在競爭市場且仍有貿易時，兩地價差反映運輸成本，運費越高價差越大。"},
+{m:"引力模型",q:"依引力模型，其他條件相同時，哪兩國的貿易量通常最大？",o:["經濟規模大且距離近", "經濟規模小且距離遠", "經濟規模小但距離近"],a:0,e:"貿易量通常與經濟規模正相關，與距離負相關。"}],
+13:[ // 歐盟汽車
+{m:"H-O 模型",q:"H-O 模型中，兩國產生比較利益的原因是什麼？",o:["要素稟賦不同", "生產技術不同", "消費者偏好不同"],a:0,e:"標準 H-O 模型假設技術與偏好相同，以要素相對豐富程度解釋貿易；技術差異是李嘉圖模型的重點。"},
+{m:"產業內貿易",q:"德國與法國互相出口汽車，最適合用哪個概念解釋？",o:["產品差異化與規模經濟", "絕對利益", "Rybczynski 定理"],a:0,e:"同一產業雙向貿易，多來自消費者喜好多樣化與規模經濟。"}],
+14:[ // 歐盟機械
+{m:"Stolper-Samuelson 定理",q:"資本豐富國開放貿易後，長期來看哪一種要素的實質報酬上升？",o:["資本", "勞動", "兩者都下降"],a:0,e:"開放後資本密集財的相對價格上升，該國豐富要素（資本）獲利。"},
+{m:"要素密集度",q:"在相同要素價格下，機械每位勞工使用的資本多於成衣，表示機械是？",o:["資本密集財", "勞力密集財", "土地密集財"],a:0,e:"要素密集度比較的是資本與勞動的「比例」，不是總用量。"}],
+16:[ // 歐盟藥品
+{m:"貿易利得",q:"開放貿易後，一國的消費點可以落在哪裡？",o:["生產可能線之外", "只能在生產可能線上", "只能在生產可能線之內"],a:0,e:"透過國際價格交換，消費可以超出自己的生產能力。"},
+{m:"貿易利得",q:"「專業化利得」來自哪裡？",o:["把生產轉向具比較利益的商品", "生產不變，只用國際價格交換", "政府收取關稅"],a:0,e:"生產不變的部分是交換利得；調整生產後再增加的部分是專業化利得。"}],
+19:[ // 南美牛肉
+{m:"H-O 模型",q:"判斷一國是否「土地相對豐富」，應該看什麼？",o:["土地與其他要素的比例", "土地的絕對面積", "農產品出口總額"],a:0,e:"H-O 看相對豐富程度，例如土地相對於勞動的比例與他國比較，不是看總量。"},
+{m:"Stolper-Samuelson 定理",q:"土地豐富國開放貿易、農產品相對價格上升，長期下地主的實質報酬會怎樣？",o:["上升", "下降", "不變"],a:0,e:"農產品密集使用土地，價格上升使土地的實質報酬提高。"}],
+20:[ // 南美黃豆
+{m:"貿易條件",q:"一國的「貿易條件」是指什麼？",o:["出口價格相對於進口價格", "出口量減進口量", "關稅占進口額的比例"],a:0,e:"貿易條件 = 出口價格 ÷ 進口價格；出口量值減進口量值談的是貿易餘額。"},
+{m:"貿易條件",q:"黃豆出口國遇到黃豆國際價格上漲，其他價格不變，貿易條件會怎樣？",o:["改善", "惡化", "不變"],a:0,e:"出口品價格相對進口品價格上升，同樣的出口可以換到更多進口品。"}],
+22:[ // 禽肉配額
+{m:"進口配額",q:"具約束力的進口配額，會使進口國的國內價格怎樣？",o:["上升", "下降", "不變"],a:0,e:"進口數量受限，國內供給減少，使國內價格高於自由貿易時。"},
+{m:"進口配額",q:"配額與關稅最主要的差別是什麼？",o:["配額租可能歸進口商或外國出口商，不一定是政府收入", "配額不會影響國內價格", "配額不會造成無謂損失"],a:0,e:"關稅收入歸政府；配額租歸誰，取決於許可證如何分配。"}],
+23:[ // 海底電纜
+{m:"關稅效果",q:"小國對進口品課關稅，國內消費者剩餘會怎樣？",o:["減少", "增加", "不變"],a:0,e:"國內價格上升、消費量下降，所以消費者剩餘減少。"},
+{m:"關稅效果",q:"小國課進口關稅造成的無謂損失，來自哪裡？",o:["生產扭曲與消費扭曲", "政府的關稅收入", "國內生產者剩餘增加"],a:0,e:"關稅收入與生產者剩餘是國內移轉，兩塊扭曲三角形才是淨損失。"}]
+};
+const KEY='trade-game-save';
+let saved=null;
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(saved))}catch{}};
+const save=()=>{saved=JSON.parse(JSON.stringify(S));store()};
+const loadSave=()=>{try{const d=JSON.parse(localStorage.getItem(KEY));return d&&d.phase==='play'&&Array.isArray(d.players)?d:null}catch{return null}};
+const clock=()=>{const c=$('clk'),on=S.phase==='play'&&S.left!=null;c.textContent=!on?'':S.left>0?`剩 ${Math.floor(S.left/60)}:${String(S.left%60).padStart(2,'0')}`:'最後一輪';c.classList.toggle('low',on&&S.left<=60)};
+setInterval(()=>{if(S.phase!=='play'||!(S.left>0)||document.hidden)return;S.left--;if(!S.left){log('時間到！打完這一輪就結算。');SFX.card()}clock();if(saved&&S.left%5===0){saved.left=S.left;store()}},1000);
 const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cur=()=>S.players[S.turn];
@@ -138,7 +190,7 @@ function placePawns(){
   });
 }
 function render(){
-  applyView();
+  applyView();clock();
   if(S.phase==='setup'){$('board').innerHTML='';$('players').innerHTML='';$('log').innerHTML='';return}
   if(!$('t0'))build();
   const p=cur();
@@ -168,6 +220,7 @@ function modal({band='#E8553A',kick='',title,html='',opts,acts}){
   d._o=opts;d._a=acts;d._used=0;$('ov').hidden=false;
   (d.querySelector('.opt,.btn,input')||d).focus();
 }
+const confirmDo=(title,txt,yes,fn)=>modal({title,html:`<p>${txt}</p>`,acts:[{t:'取消',fn:close},{t:yes,ghost:1,fn}]});
 function close(){$('ov').hidden=true}
 function hop(j){const h=$('pw'+j)?.querySelector('.hp');if(!h)return;h.classList.remove('go');void h.offsetWidth;h.classList.add('go');h.onanimationend=()=>h.classList.remove('go')}
 
@@ -193,6 +246,84 @@ function roll(){
   },fast()?0:1000);
 }
 
+/* ---------- 經濟模型圖（座標由公式算出） ---------- */
+const FIG={'Rybczynski 定理':'ryb','李嘉圖比較利益':'gain','貿易利得':'gain','出口時事':'gain','特定要素模型':'sf','K 型經濟時事':'sf','H-O 模型':'ho','歐盟–南美協定時事':'ho',
+'運輸成本':'tar','貿易與所得分配':'sf','關稅效果':'sd','進口配額':'sd','勞動增加':'rybl',
+'海底電纜':'tar','禽肉配額':'agri',
+'AI 需求爆發':'sf','傳產被排擠':'sf','資本大舉投入':'ryb','出口連 37 紅':'gain','美國 301 關稅提案':'tar','歐盟監測報告出爐':'ho','情境：防衛條款啟動':'agri','交換利得':'gain','專業化利得':'gain','航道受阻、運價飆漲':'tar'};
+function fig(...names){
+  const k=FIG[names.find(n=>FIG[n])];if(!k)return'';
+  let sx=1,s='',cap='',ax=['X','Y'];
+  const X=x=>+(42+x*sx).toFixed(1),Y=y=>+(192-y).toFixed(1);
+  const path=(ps,c)=>{s+=`<path class="${c}"${c.includes('new')?' pathLength="1"':''} d="M${ps.map(([x,y])=>X(x)+' '+Y(y)).join('L')}"/>`};
+  const tx=(x,y,t,c='',dx=0,dy=0,a='start')=>{s+=`<text class="${c}" x="${X(x)+dx}" y="${Y(y)+dy}" text-anchor="${a}">${t}</text>`};
+  const dot=(x,y,t,c='',dx=7,dy=-6,a='start')=>{s+=`<circle class="${c}" cx="${X(x)}" cy="${Y(y)}" r="4.5"/>`;tx(x,y,t,c,dx,dy,a)};
+  const arrow=(a,b)=>{s+=`<line class="arr" marker-end="url(#ah)" x1="${X(a[0])}" y1="${Y(a[1])}" x2="${X(b[0])}" y2="${Y(b[1])}"/>`};
+  const ppf=(a,b)=>[...Array(41)].map((_,i)=>{const r=i*Math.PI/80;return[a*Math.sin(r),b*Math.cos(r)]});
+  const tan=(a,b,p)=>{const D=Math.hypot(a*p,b);return[a*a*p/D,b*b/D]};
+  if(k==='gain'||k==='tar'){
+    sx=1.8;ax=['出口財 X','進口財 Y'];
+    const N=130,H=110,p=1.25,y0=x=>H-H/N*x,w=x=>p*(N-x),c0=[56,y0(56)],c1=[38,w(38)];
+    path([[0,H],[N,0]],'ppf');
+    if(k==='gain'){
+      const c=[26,c0[1]+p*30];
+      path([[6,c0[1]+p*50],[c0[0]+c0[1]/p,0]],'old');path([[0,w(0)],[N,0]],'new');
+      arrow(c0,c);arrow(c,c1);
+      dot(...c0,'C₀','',8,-4);dot(...c,'C₀′','',-8,12,'end');dot(...c1,'C₁','hi');dot(N,0,'N','hi');
+      tx(0,w(0),'國際價格線','hi',14,10);tx(88,y0(88),'PPF','',-34,14);
+      cap='C₀→C₀′ 是交換利得：產量不變，用國際價格交換。C₀′→C₁ 是專業化利得：生產點移到 N，專心生產 X。';
+    }else{
+      const q=1.03,c=[44,q*(N-44)];
+      path([[0,w(0)],[N,0]],'old');path([[0,q*N],[N,0]],'new');
+      dot(...c0,'C₀','',-8,14,'end');dot(...c1,'C₁');dot(...c,'C₁′','hi',9,4);dot(N,0,'N');
+      tx(0,w(0),'原本的國際價格線','',14,10);tx(88,y0(88),'PPF','',-34,14);
+      cap='出口被課關稅或運費上漲時，X 賣到國外的實得價格下降，價格線變平，消費點從 C₁ 退回 C₁′，離 C₀ 更近。';
+    }
+  }
+  if(k==='ryb'||k==='rybl'){
+    const lb=k==='rybl',n=lb?[102,165]:[180,130];
+    sx=1.3;ax=['資本密集財 X','勞力密集財 Y'];
+    const a=tan(100,120,1),b=tan(...n,1),ln=([x,y],l,r)=>[[x-l,y+l],[x+r,y-r]];
+    path(ppf(100,120),'ppf');path(ppf(...n),'new');path(ln(a,48,52),'old');path(ln(b,48,48),'old');arrow(a,b);
+    dot(...a,'Q₀','',-6,16,'end');dot(...b,'Q₁','hi',9,-4);
+    tx(...(lb?[b[0]+48,b[1]-48]:[b[0]-48,b[1]+48]),'價格線斜率不變','',lb?8:4,lb?4:-4);
+    cap=lb?'勞動增加，PPF 往 Y 方向外移較多。商品價格不變，生產點 Q₀→Q₁：Y 增加，X 反而減少。':'資本增加，PPF 往 X 方向外移較多。商品價格不變，生產點 Q₀→Q₁：X 增加，Y 反而減少。';
+  }
+  if(k==='sd'){
+    sx=1.5;ax=['數量 Q','價格 P'];
+    const S_=q=>20+.8*q,D_=q=>170-.8*q,qs=p=>(p-20)/.8,qd=p=>(170-p)/.8,w=45,t=70;
+    [[[qs(w),w],[qs(t),w],[qs(t),t]],[[qd(t),w],[qd(w),w],[qd(t),t]]].forEach(a=>path([...a,a[0]],'dwl'));
+    path([[0,S_(0)],[165,S_(165)]],'ppf');path([[0,D_(0)],[165,D_(165)]],'ppf');path([[0,w],[172,w]],'old');path([[0,t],[172,t]],'new');
+    [qs(w),qd(w)].forEach(q=>path([[q,0],[q,w]],'drop'));[qs(t),qd(t)].forEach(q=>path([[q,0],[q,t]],'drop'));
+    tx(0,w,'Pw','',-5,4,'end');tx(0,t,'Pt','hi',-5,4,'end');tx(165,S_(165),'國內供給','',-8,0,'end');tx(0,D_(0),'國內需求','',16,8);
+    tx((qs(t)+qd(t))/2,w,'進口量縮小','',0,30,'middle');
+    cap='小國課關稅（或設同等的進口配額）後，國內價格由 Pw 升到 Pt，國內多生產、少消費，進口量縮小。兩塊紅色三角形是生產扭曲與消費扭曲造成的無謂損失。';
+  }
+  if(k==='ho'){
+    sx=1.12;ax=['資本密集財（汽車、機械）','土地密集財（牛肉、黃豆）'];
+    const p=.8,e=[170,90],D=Math.hypot(e[0]*p,e[1]),m=[85,Math.sqrt(D*D-(85*p)**2)],a=tan(...e,p),b=tan(...m,p),c=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+    path(ppf(...e),'new');path(ppf(...m),'alt');path([[0,D],[D/p,0]],'old');
+    dot(...a,'歐盟生產點','hi',8,-5);dot(...b,'南美生產點','al',9,-5);dot(...c,'消費點 C','',8,-5);
+    cap='歐盟資本豐富，PPF 偏向汽車機械；南美土地豐富，PPF 偏向農牧。同一條國際價格線下各自出口偏向的財貨，交換後都能消費到 PPF 外的 C（此圖假設兩地所得與偏好相同）。';
+  }
+  if(k==='sf'||k==='agri'){
+    sx=1.08;const L=220,ag=k==='agri',r=ag?.7:1.3;
+    ax=ag?['工業勞動 →','工資 w']:['AI 部門勞動 →','工資 w'];
+    const vx=l=>(140-.6*l)*.85,vy=l=>(20+.5*l)*.85,fx=l=>vx(l)*(ag?1:r),fy=l=>vy(l)*(ag?r:1);
+    const eq=(m,n)=>{const d0=m(0)-n(0),d1=m(L)-n(L),l=L*d0/(d0-d1);return[l,m(l)]},a=eq(vx,vy),b=eq(fx,fy),ln=f=>[[0,f(0)],[L,f(L)]];
+    path([[L,0],[L,165]],'axis');path(ln(vx),ag?'ppf':'old');path(ln(vy),ag?'old':'ppf');path(ln(ag?fy:fx),'new');
+    [a,b].forEach((q,i)=>{path([[q[0],0],q],'drop');path([[0,q[1]],q],'drop');tx(0,q[1],i?'w₁':'w₀',i?'hi':'',-5,(i^ag)?1:11,'end')});
+    dot(...a,'E₀','',ag?0:-2,ag?-10:18,'middle');dot(...b,'E₁','hi',ag?3:2,ag?20:-10,'middle');
+    tx(0,vx(0),ag?'工業 VMPL':'AI 的 VMPL','',ag?10:8,ag?-2:30);tx(L,vy(L),ag?'農業 VMPL':'傳產 VMPL','',-6,ag?-8:-8,'end');
+    tx(L,0,ag?'← 農業勞動':'← 傳產勞動','',0,16,'end');
+    if(!ag)tx(0,fx(0),'Px 上漲後','hi',22,10);else tx(L,fy(L),'價格下跌後','hi',-6,36,'end');
+    cap=ag?'農產品價格下跌，農業 VMPL 下移，勞動流向工業（E₀→E₁）。農地、畜牧技能帶不走，所以損失集中在農民。'
+          :'Px 上漲，AI 的 VMPL 上移，勞動從傳產流向 AI（E₀→E₁）。工資 w 上升，但漲幅小於 Px。AI 特定資本得利，傳產特定資本受損。';
+  }
+  return`<figure class="fig"><svg viewBox="0 0 320 222" role="img" aria-label="${cap}"><defs><marker id="ah" viewBox="0 0 8 8" refX="14" refY="4" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0l8 4-8 4z"/></marker></defs><path class="axis" d="M42 14V192H${k==='sf'||k==='agri'?280:312}"/>${s}<text x="42" y="10">${ax[1]}</text><text x="${k==='sf'||k==='agri'?42:312}" y="208" text-anchor="${k==='sf'||k==='agri'?'start':'end'}">${ax[0]}</text></svg><figcaption>${cap}</figcaption></figure>`;
+}
+console.assert(T.every(t=>t.k!=='p'||fig(t.n,t.m)),'每塊產業都要有模型圖');
+
 function land(i){
   const p=cur(),t=T[i],me=S.turn;
   render();
@@ -200,34 +331,59 @@ function land(i){
     const o=S.own[i];
     if(o==null){SFX.card();return quiz(i)}
     if(o===me){log(`${p.n} 回到自己的「${t.n}」。`);return end()}
-    const q=S.players[o],r=t.r*(full(o,t.g)?2:1);
-    add(p,-r);add(q,r);SFX.pay();log(`${p.n} 付給 ${q.n} 過路費 ${r}（${t.n}）。`);render();
-    return modal({band:G[t.g][1],kick:`${G[t.g][0]} · ${esc(q.n)} 的地盤`,title:`支付過路費 $${r}`,html:`<p>${full(o,t.g)?'對方持有整組同色產業，過路費加倍。':'這塊是別隊的產業。'}</p><p><span class="model">${t.m}</span></p><p>${t.e}</p>`,acts:[{t:'繼續',fn:end}]});
+    const r=t.r*(full(o,t.g)?2:1);
+    SFX.card();return quiz(i,{o,r});
   }
   if(t.k==='card'){
     if(S.di>=S.deck.length){S.deck=shuffle([...C.keys()]);S.di=0}
     const c=C[S.deck[S.di++]],before=p.cash,res=c.f(p);
     SFX.card();setTimeout(()=>{if(p.cash>before)SFX.coin();else if(p.cash<before)SFX.pay()},350);
     log(`${p.n} 抽到「${c.t}」：${res.txt}`);render();
-    return modal({kick:t.n,title:c.t,html:`<p>${c.d}</p><p><span class="model">${c.m}</span></p><p class="res">${res.txt}</p>`,acts:[{t:'繼續',fn:res.then||end}]});
+    return modal({kick:t.n,title:c.t,html:`<p>${c.d}</p><p><span class="model">${c.m}</span></p><p class="res">${res.txt}</p>${fig(c.t)}`,acts:[{t:'繼續',fn:res.then||end}]});
   }
-  if(t.k==='tax'){pay(p,t.a);SFX.pay();log(`${p.n} 繳納${t.n} ${t.a}，存入公庫。`);render();return modal({kick:'繳稅格',title:`${t.n} $${t.a}`,html:`<p>關稅與罰款進入公庫，停在「自由貿易區」的隊伍可以領走。</p><p><span class="model">貿易利得</span></p><p>關稅讓國內價格偏離國際價格，交換利得因此縮小。</p>`,acts:[{t:'繼續',fn:end}]})}
+  if(t.k==='tax'){pay(p,t.a);SFX.pay();log(`${p.n} 繳納${t.n} ${t.a}，存入公庫。`);render();return modal({kick:'繳稅格',title:`${t.n} $${t.a}`,html:`<p>關稅與罰款進入公庫，停在「自由貿易區」的隊伍可以領走。</p><p><span class="model">貿易利得</span></p><p>關稅讓國內價格偏離國際價格，交換利得因此縮小。</p>${fig('關稅效果')}`,acts:[{t:'繼續',fn:end}]})}
   if(t.k==='ftz'){const g=S.pot;add(p,g);S.pot=0;if(g)SFX.coin();log(`${p.n} 停在自由貿易區，領走公庫 ${g}。`);render();return modal({kick:'角落格',title:'自由貿易區',html:`<p>零關稅！你領走公庫裡累積的 $${g}。</p>`,acts:[{t:'繼續',fn:end}]})}
   if(t.k==='go2j'){log(`${p.n} 遭 301 調查，前往海關扣留。`);return modal({kick:'角落格',title:'遭到 301 調查',html:'<p>你的貨物被送往海關扣留，下回合暫停一次。</p><p>美國 USTR 在 2026 年 11 月提議，以「結構性產能過剩」為由對 14 個經濟體課 301 關稅，台灣也在名單上。</p>',acts:[{t:'前往海關',fn:()=>{close();jail(p);SFX.jail();render();setTimeout(end,700)}}]})}
   log(t.k==='jail'?`${p.n} 路過海關，只是參觀。`:`${p.n} 停在出口起點。`);
   end();
 }
 
-function quiz(i){
-  const t=T[i];
-  modal({band:G[t.g][1],kick:`${G[t.g][0]} · 售價 $${t.p} · 過路費 $${t.r}`,title:t.n,html:`<p><span class="model">${t.m}</span></p><p class="q">答對才能買下這塊產業：${t.q}</p>`,opts:t.o.map((o,j)=>({t:o,fn:()=>answer(i,j)}))});
+/* 出題：同一格的題目輪流出，選項每次打亂；rent 有值代表踩到別隊的產業 */
+function quiz(i,rent){
+  const t=T[i],pool=[t,...(X[i]||[])],n=S.qi[i]||0,x=pool[n%pool.length];
+  S.qi[i]=n+1;
+  const ord=shuffle(x.o.map((_,j)=>j));
+  const kick=rent?`${G[t.g][0]} · ${esc(S.players[rent.o].n)} 的地盤${full(rent.o,t.g)?' · 整組同色，過路費加倍':''}`:`${G[t.g][0]} · 售價 $${t.p} · 過路費 $${t.r}`;
+  const lead=rent?`過路費 $${rent.r}，答對減半：`:'答對才能買下這塊產業：';
+  modal({band:G[t.g][1],kick,title:t.n,html:`<p><span class="model">${x.m}</span></p><p class="q">${lead}${x.q}</p>`,opts:ord.map(j=>({t:x.o[j],fn:()=>rent?answerRent(i,x,j,rent):answer(i,x,j,ord)}))});
 }
-function answer(i,j){
-  const t=T[i],p=cur(),ok=j===t.a,can=ok&&p.cash>=t.p;
+const solve=x=>`<p class="res good">正確答案：${x.o[x.a]}</p><p>${x.e}</p>${fig(x.n,x.f,x.m)}`;
+function answerRent(i,x,j,{o,r}){
+  const t=T[i],p=cur(),q=S.players[o],ok=j===x.a,fee=ok?Math.ceil(r/2):r;
+  (ok?SFX.good:SFX.bad)();setTimeout(SFX.pay,450);
+  add(p,-fee);add(q,fee);log(`${p.n} ${ok?'答對，過路費減半，':'答錯，'}付給 ${q.n} ${fee}（${t.n}）。`);render();
+  modal({band:G[t.g][1],kick:`付給 ${esc(q.n)}`,title:ok?`答對了！只付 $${fee}`:`答錯了，付 $${fee}`,html:solve(x),acts:[{t:'繼續',fn:end}]});
+}
+function answer(i,x,j,ord){
+  const t=T[i],p=cur(),ok=j===x.a;
   (ok?SFX.good:SFX.bad)();
   log(`${p.n} ${ok?'答對':'答錯'}「${t.n}」的題目。`);
+  if(!ok)return steal(i,x,ord.filter(k=>k!==j),x.o[j]);
+  const can=p.cash>=t.p;
   const buy=()=>{close();add(p,-t.p);S.own[i]=S.turn;SFX.build();log(`${p.n} 以 ${t.p} 買下「${t.n}」。`);render();setTimeout(end,700)};
-  modal({band:G[t.g][1],kick:t.n,title:ok?'答對了！':'可惜答錯了',html:`<p class="res ${ok?'good':'bad'}">正確答案：${t.o[t.a]}</p><p>${t.e}</p>${ok&&!can?'<p class="bad">現金不足，這次買不起。</p>':''}${!ok?'<p>這回合不能購買，下次再來挑戰。</p>':''}`,acts:can?[{t:`買下（$${t.p}）`,fn:buy},{t:'先不買',ghost:1,fn:end}]:[{t:'繼續',fn:end}]});
+  modal({band:G[t.g][1],kick:t.n,title:'答對了！',html:solve(x)+(can?'':'<p class="bad">現金不足，這次買不起。</p>'),acts:can?[{t:`買下（$${t.p}）`,fn:buy},{t:'先不買',ghost:1,fn:end}]:[{t:'繼續',fn:end}]});
+}
+/* 搶答：由主持人點選最先舉手的隊伍，只有一次機會 */
+function steal(i,x,left,wrong){
+  const t=T[i],band=G[t.g][1];
+  const done=(title,cls,txt)=>modal({band,kick:t.n,title,html:(txt?`<p class="res ${cls}">${txt}</p>`:'')+solve(x),acts:[{t:'繼續',fn:end}]});
+  const go=k=>modal({band,kick:`${esc(S.players[k].n)} 搶答 · 答對 +100，答錯 −50`,title:t.n,html:`<p><span class="model">${x.m}</span></p><p class="q">${x.q}</p>`,opts:left.map(j=>({t:x.o[j],fn:()=>{
+    const q=S.players[k],ok=j===x.a;(ok?SFX.good:SFX.bad)();add(q,ok?100:-50);
+    log(`${q.n} 搶答${ok?'成功 +100':'失敗 −50'}（${t.n}）。`);render();
+    done(ok?'搶答成功！':'搶答失敗',ok?'good':'bad',`${esc(q.n)} ${ok?'獲得 100':'損失 50'}`);
+  }}))});
+  modal({band,kick:t.n,title:'答錯了，開放搶答！',html:`<p class="bad">「${wrong}」不是正確答案。</p><p class="q">${x.q}</p><p>最先舉手的是哪一隊？搶對得 100，搶錯扣 50。</p>`,
+    acts:[...S.players.map((q,k)=>({q,k})).filter(({q,k})=>!q.out&&k!==S.turn).map(({q,k})=>({t:esc(q.n),fn:()=>go(k)})),{t:'沒人搶答',ghost:1,fn:()=>done('公布答案')}]});
 }
 
 function end(){
@@ -237,27 +393,34 @@ function end(){
   next();
 }
 function next(){
+  const was=S.turn;
   do{S.turn=(S.turn+1)%S.players.length}while(S.players[S.turn].out);
-  busy=0;render();$('roll')?.focus({preventScroll:true});
+  if(S.left===0&&S.turn<=was)return over();
+  busy=0;render();save();$('roll')?.focus({preventScroll:true});
 }
 function over(){
-  S.phase='over';busy=0;render();SFX.win();
+  S.phase='over';busy=0;saved=null;store();render();SFX.win();
   const r=S.players.map((q,k)=>({q,k,w:q.out?-1:worth(q,k)})).sort((a,b)=>b.w-a.w);
   modal({kick:'遊戲結束',title:`${esc(r[0].q.n)} 獲勝！`,html:`<p>以「現金＋持有產業售價」計算總資產：</p><ol class="rank">${r.map(x=>`<li>${pawnf(x.k)}${esc(x.q.n)}<span class="cash">${x.w<0?'破產':'$'+x.w}</span></li>`).join('')}</ol><p>回顧：貿易的總量通常是正的，但分配才是新聞裡吵架的地方。</p>`,acts:[{t:'再玩一局',fn:setup},{t:'看棋盤',ghost:1,fn:close}]});
 }
 
 function setup(){
   S={phase:'setup',view:S.view||{d3:1,rz:0,snd:1}};busy=0;render();
+  const old=loadSave();
   const names=['第一隊','第二隊','第三隊','第四隊'];
-  const draw=()=>modal({kick:'國貿模型桌遊 · 2026 時事版',title:'貿易風雲',html:`<p>擲骰繞行世界貿易航線，答對國貿模型題目才能買下產業，抽時事卡看看 AI、關稅與自由貿易協定如何改變你的資金。</p><p><b>幾隊一起玩？</b></p><div class="cnt">${[2,3,4].map(n=>`<button data-n="${n}" class="${n===setupN?'sel':''}" aria-pressed="${n===setupN}">${n} 隊</button>`).join('')}</div><div class="names">${[...Array(setupN)].map((_,i)=>`<label>${pawnf(i)}<input id="nm${i}" maxlength="12" value="${esc($('nm'+i)?.value||names[i])}" aria-label="第 ${i+1} 隊名稱"></label>`).join('')}</div>`,acts:[{t:'開始遊戲',fn:start}]});
-  $('dlg').onclick=e=>{const b=e.target.closest('[data-n]');if(b){setupN=+b.dataset.n;SFX.click();draw()}};
+  const draw=()=>modal({kick:'國貿模型桌遊 · 2026 時事版',title:'貿易風雲',html:`<p>擲骰繞行世界貿易航線，答對國貿模型題目才能買下產業，抽時事卡看看 AI、關稅與自由貿易協定如何改變你的資金。</p><p><b>幾隊一起玩？</b></p><div class="cnt">${[2,3,4].map(n=>`<button data-n="${n}" class="${n===setupN?'sel':''}" aria-pressed="${n===setupN}">${n} 隊</button>`).join('')}</div><p><b>玩多久？</b></p><div class="cnt">${[15,20,30,0].map(m=>`<button data-m="${m}" class="${m===setupM?'sel':''}" aria-pressed="${m===setupM}">${m?m+' 分鐘':'不限時'}</button>`).join('')}</div><div class="names">${[...Array(setupN)].map((_,i)=>`<label>${pawnf(i)}<input id="nm${i}" maxlength="12" value="${esc($('nm'+i)?.value||names[i])}" aria-label="第 ${i+1} 隊名稱"></label>`).join('')}</div>`,acts:[{t:'開始遊戲',fn:start},...(old?[{t:'繼續上一局',ghost:1,fn:()=>resume(old)}]:[])]});
+  $('dlg').onclick=e=>{const b=e.target.closest('[data-n]');if(b){setupN=+b.dataset.n;SFX.click();draw()}const m=e.target.closest('[data-m]');if(m){setupM=+m.dataset.m;SFX.click();draw()}};
   draw();
+}
+function resume(d){
+  $('dlg').onclick=null;S={...d,view:d.view||S.view,qi:d.qi||{}};busy=0;
+  close();$('board').innerHTML='';render();save();$('roll')?.focus({preventScroll:true});
 }
 function start(){
   const ps=[...Array(setupN)].map((_,i)=>({n:($('nm'+i).value.trim()||`第 ${i+1} 隊`).slice(0,12),cash:1500,pos:0,jail:0,out:0}));
   $('dlg').onclick=null;
-  S={phase:'play',view:S.view,players:ps,own:{},turn:0,pot:0,log:['遊戲開始！每隊起始資金 1500。'],deck:shuffle([...C.keys()]),di:0,dice:[3,4]};
-  close();$('board').innerHTML='';render();intro();SFX.good();$('roll')?.focus({preventScroll:true});
+  S={phase:'play',view:S.view,players:ps,own:{},turn:0,pot:0,log:['遊戲開始！每隊起始資金 1500。'],deck:shuffle([...C.keys()]),di:0,dice:[3,4],qi:{},left:setupM?setupM*60:null};
+  close();$('board').innerHTML='';render();save();intro();SFX.good();$('roll')?.focus({preventScroll:true});
 }
 
 $('dlg').addEventListener('click',e=>{
@@ -274,8 +437,9 @@ document.addEventListener('click',e=>{
   if(b.dataset.act==='rot'){v.rz-=90;applyView();SFX.click()}
   if(b.dataset.act==='reset'){v.rz=0;v.tilt=46;if(!v.d3){v.d3=1;setTimeout(placePawns,950)}applyView();SFX.click()}
   if(b.dataset.act==='snd'){v.snd=(v.snd??1)?0:1;applyView();SFX.click()}
-  if(b.dataset.act==='end'&&S.phase==='play'&&!busy&&$('ov').hidden)over();
-  if(b.dataset.act==='setup'&&!busy)setup();
+  const idle=!busy&&$('ov').hidden;
+  if(b.dataset.act==='end'&&S.phase==='play'&&idle)confirmDo('現在結算排名？','這一局會立刻結束，無法再繼續。','結算',over);
+  if(b.dataset.act==='setup'&&idle)S.phase==='play'?confirmDo('確定要重新開始？','目前這一局的資金和產業都會清掉。','重新開始',()=>{saved=null;store();setup()}):setup();
 });
 document.addEventListener('keydown',e=>{if(e.key===' '&&$('ov').hidden&&S.phase==='play'&&e.target.tagName!=='BUTTON'){e.preventDefault();roll()}});
 let drag=null;const stg=document.querySelector('.stage');
@@ -289,6 +453,6 @@ const ro=new ResizeObserver(()=>{if(S.phase!=='setup')placePawns()});
 ro.observe($('board'));
 
 window.claude?.hot?.snapshot?.(()=>S);
-const boot=d=>{if(d&&d.phase==='play'&&d.players){S=d;S.view=S.view||{d3:1,rz:0,snd:1};busy=0;render()}else setup()};
+const boot=d=>{if(d&&d.phase==='play'&&d.players){S=d;S.view=S.view||{d3:1,rz:0,snd:1};S.qi=S.qi||{};busy=0;render()}else setup()};
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
 }
