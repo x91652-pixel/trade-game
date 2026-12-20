@@ -159,6 +159,7 @@ details ul{padding-left:20px;margin:6px 0 0}
 .fig text,.fig circle{fill:var(--ink)}.fig .hi{fill:var(--hi);font-weight:700}.fig .al{fill:var(--al);font-weight:700}
 .fig text{paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round}
 .fig .dwl{fill:var(--hi);fill-opacity:.45;stroke:none}
+.fig .thin,.fig .hi2{stroke-width:1.5}.fig .hi2{stroke:var(--hi)}
 .fig marker path{fill:var(--ink);stroke:none}
 .fig figcaption{font-size:14px;color:var(--soft);margin-top:8px}
 .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
