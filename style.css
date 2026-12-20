@@ -144,6 +144,8 @@ details ul{padding-left:20px;margin:6px 0 0}
 .dlg p{margin:0 0 12px}
 .model{display:inline-block;font-size:14px;font-weight:700;padding:2px 10px;border-radius:999px;background:light-dark(#F6E7C8,#22343B)}
 .q{font-size:19px;font-weight:700}
+.pick{margin:0 0 12px;padding:0;font-size:18px;counter-reset:p}.pick li{list-style:none;counter-increment:p;padding:8px 14px;margin-bottom:6px;border:1px solid var(--line);border-radius:10px}.pick li::before{content:counter(p,upper-alpha) '. ';font-weight:700}
+.acts .btn .pawnf{width:24px;margin-right:8px;vertical-align:middle}
 .opts{display:flex;flex-direction:column;gap:10px;margin:16px 0 4px}
 .opt{min-height:48px;text-align:left;padding:10px 16px;border-radius:12px;border:2px solid var(--line);background:var(--tile);color:var(--ink);font-size:17px}
 .opt:hover{border-color:var(--acc)}

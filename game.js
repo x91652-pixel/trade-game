@@ -386,9 +386,9 @@ function quiz(i,rent){
   const t=T[i],pool=[t,...(X[i]||[])],n=S.qi[i]??Math.floor(Math.random()*pool.length),x=pool[n%pool.length];
   S.qi[i]=n+1;
   const ord=shuffle(x.o.map((_,j)=>j));
-  const kick=rent?`${G[t.g][0]} · ${esc(S.players[rent.o].n)} 的地盤${full(rent.o,t.g)?' · 整組同色，過路費加倍':''}`:`${G[t.g][0]} · 售價 $${t.p} · 過路費 $${t.r}`;
-  const lead=rent?`過路費 $${rent.r}，答對減半：`:'答對才能買下這塊產業：';
-  modal({band:G[t.g][1],kick,title:t.n,html:`<p><span class="model">${x.m}</span></p><p class="q">${lead}${x.q}</p>`,opts:ord.map(j=>({t:x.o[j],fn:()=>rent?answerRent(i,x,j,rent):answer(i,x,j,ord)}))});
+  if(!rent)return buzz(i,x,ord);
+  const kick=`${G[t.g][0]} · ${esc(S.players[rent.o].n)} 的地盤${full(rent.o,t.g)?' · 整組同色，過路費加倍':''}`;
+  modal({band:G[t.g][1],kick,title:t.n,html:`<p><span class="model">${x.m}</span></p><p class="q">過路費 $${rent.r}，答對減半：${x.q}</p>`,opts:ord.map(j=>({t:x.o[j],fn:()=>answerRent(i,x,j,rent)}))});
 }
 const solve=x=>`<p class="res good">正確答案：${x.o[x.a]}</p><p>${x.e}</p>${fig(x.n,x.f,x.m)}`;
 function answerRent(i,x,j,{o,r}){
@@ -397,26 +397,25 @@ function answerRent(i,x,j,{o,r}){
   add(p,-fee);add(q,fee);log(`${p.n} ${ok?'答對，過路費減半，':'答錯，'}付給 ${q.n} ${fee}（${t.n}）。`);render();
   modal({band:G[t.g][1],kick:`付給 ${esc(q.n)}`,title:ok?`答對了！只付 $${fee}`:`答錯了，付 $${fee}`,html:solve(x),acts:[{t:'繼續',fn:end}]});
 }
-function answer(i,x,j,ord){
-  const t=T[i],p=cur(),ok=j===x.a;
-  (ok?SFX.good:SFX.bad)();
-  log(`${p.n} ${ok?'答對':'答錯'}「${t.n}」的題目。`);
-  if(!ok)return steal(i,x,ord.filter(k=>k!==j),x.o[j]);
-  const can=p.cash>=t.p;
-  const buy=()=>{close();add(p,-t.p);S.own[i]=S.turn;SFX.build();log(`${p.n} 以 ${t.p} 買下「${t.n}」。`);render();setTimeout(end,700)};
-  modal({band:G[t.g][1],kick:t.n,title:'答對了！',html:solve(x)+(can?'':'<p class="bad">現金不足，這次買不起。</p>'),acts:can?[{t:`買下（$${t.p}）`,fn:buy},{t:'先不買',ghost:1,fn:end}]:[{t:'繼續',fn:end}]});
+/* 搶答：由主持人點選最先舉手的隊伍。left 是還沒被答錯的選項，tried 是答過的隊伍 */
+function buzz(i,x,left,tried=[],wrong){
+  const t=T[i],band=G[t.g][1],can=S.players.map((q,k)=>k).filter(k=>!S.players[k].out&&!tried.includes(k)&&k!==S.cool),rest=S.players[S.cool];
+  const none=()=>{S.cool=null;modal({band,kick:t.n,title:'公布答案',html:(wrong?`<p class="bad">「${wrong}」不是正確答案。</p>`:'')+solve(x)+'<p>這塊產業還沒有人買下。</p>',acts:[{t:'繼續',fn:end}]})};
+  if(!can.length||left.length<2)return none();
+  modal({band,kick:`${G[t.g][0]} · 售價 $${t.p} · 過路費 $${t.r}`,title:wrong?'答錯了，繼續搶！':`搶答：${t.n}`,
+    html:`${wrong?`<p class="bad">「${wrong}」不是正確答案。</p>`:''}<p><span class="model">${x.m}</span></p><p class="q">${x.q}</p><ul class="pick">${left.map(j=>`<li>${x.o[j]}</li>`).join('')}</ul><p>最先舉手的是哪一隊？搶對可以買下，搶錯扣 50。${rest&&!rest.out?`<br>${esc(rest.n)} 上一題剛搶對，這題休息。`:''}</p>`,
+    acts:[...can.map(k=>({t:pawnf(k)+esc(S.players[k].n),fn:()=>pick(i,x,left,tried,k)})),{t:'沒人搶答',ghost:1,fn:none}]});
+  $('dlgt').tabIndex=-1;$('dlgt').focus(); // 焦點不放在任何一隊，避免誤按空白鍵替第一隊搶答
 }
-/* 搶答：由主持人點選最先舉手的隊伍，只有一次機會 */
-function steal(i,x,left,wrong){
-  const t=T[i],band=G[t.g][1];
-  const done=(title,cls,txt)=>modal({band,kick:t.n,title,html:(txt?`<p class="res ${cls}">${txt}</p>`:'')+solve(x),acts:[{t:'繼續',fn:end}]});
-  const go=k=>modal({band,kick:`${esc(S.players[k].n)} 搶答 · 答對 +100，答錯 −50`,title:t.n,html:`<p><span class="model">${x.m}</span></p><p class="q">${x.q}</p>`,opts:left.map(j=>({t:x.o[j],fn:()=>{
-    const q=S.players[k],ok=j===x.a;(ok?SFX.good:SFX.bad)();add(q,ok?100:-50);
-    log(`${q.n} 搶答${ok?'成功 +100':'失敗 −50'}（${t.n}）。`);render();
-    done(ok?'搶答成功！':'搶答失敗',ok?'good':'bad',`${esc(q.n)} ${ok?'獲得 100':'損失 50'}`);
+function pick(i,x,left,tried,k){
+  const t=T[i],q=S.players[k],band=G[t.g][1];
+  modal({band,kick:`${esc(q.n)} 搶答 · 答對可買下，答錯 −50`,title:t.n,html:`<p><span class="model">${x.m}</span></p><p class="q">${x.q}</p>`,opts:left.map(j=>({t:x.o[j],fn:()=>{
+    const ok=j===x.a;(ok?SFX.good:SFX.bad)();
+    if(!ok){add(q,-50);log(`${q.n} 搶答失敗 −50（${t.n}）。`);render();return buzz(i,x,left.filter(n=>n!==j),[...tried,k],x.o[j])}
+    S.cool=k;log(`${q.n} 搶答成功（${t.n}）。`);
+    const can=q.cash>=t.p,buy=()=>{close();add(q,-t.p);S.own[i]=k;SFX.build();log(`${q.n} 以 ${t.p} 買下「${t.n}」。`);render();setTimeout(end,700)};
+    modal({band,kick:t.n,title:`${esc(q.n)} 答對了！`,html:solve(x)+(can?'':'<p class="bad">現金不足，這次買不起。</p>'),acts:can?[{t:`買下（$${t.p}）`,fn:buy},{t:'先不買',ghost:1,fn:end}]:[{t:'繼續',fn:end}]});
   }}))});
-  modal({band,kick:t.n,title:'答錯了，開放搶答！',html:`<p class="bad">「${wrong}」不是正確答案。</p><p class="q">${x.q}</p><p>最先舉手的是哪一隊？搶對得 100，搶錯扣 50。</p>`,
-    acts:[...S.players.map((q,k)=>({q,k})).filter(({q,k})=>!q.out&&k!==S.turn).map(({q,k})=>({t:esc(q.n),fn:()=>go(k)})),{t:'沒人搶答',ghost:1,fn:()=>done('公布答案')}]});
 }
 
 function end(){
@@ -426,9 +425,9 @@ function end(){
   next();
 }
 function next(){
-  const was=S.turn;
-  do{S.turn=(S.turn+1)%S.players.length}while(S.players[S.turn].out);
-  if(S.left===0&&S.turn<=was)return over();
+  S.fresh=0; // fresh：新一輪剛開始，各隊走的次數相同
+  do{S.turn=(S.turn+1)%S.players.length;if(S.turn===(S.first??0))S.fresh=1}while(S.players[S.turn].out);
+  if(S.left===0&&S.fresh)return over();
   busy=0;render();save();$('roll')?.focus({preventScroll:true});
 }
 function over(){
@@ -441,7 +440,7 @@ function setup(){
   S={phase:'setup',view:S.view||{d3:1,rz:0,snd:1}};busy=0;render();
   const old=loadSave();
   const names=['第一隊','第二隊','第三隊','第四隊'];
-  const draw=()=>modal({kick:'國貿模型桌遊 · 2026 時事版',title:'貿易風雲',html:`<p>擲骰繞行世界貿易航線，答對國貿模型題目才能買下產業，抽時事卡看看 AI、關稅與自由貿易協定如何改變你的資金。</p><p><b>幾隊一起玩？</b></p><div class="cnt">${[2,3,4].map(n=>`<button data-n="${n}" class="${n===setupN?'sel':''}" aria-pressed="${n===setupN}">${n} 隊</button>`).join('')}</div><p><b>玩多久？</b></p><div class="cnt">${[15,20,30,0].map(m=>`<button data-m="${m}" class="${m===setupM?'sel':''}" aria-pressed="${m===setupM}">${m?m+' 分鐘':'不限時'}</button>`).join('')}</div><div class="names">${[...Array(setupN)].map((_,i)=>`<label>${pawnf(i)}<input id="nm${i}" maxlength="12" value="${esc($('nm'+i)?.value||names[i])}" aria-label="第 ${i+1} 隊名稱"></label>`).join('')}</div>`,acts:[{t:'開始遊戲',fn:start},...(old?[{t:'繼續上一局',ghost:1,fn:()=>resume(old)}]:[])]});
+  const draw=()=>modal({kick:'國貿模型桌遊 · 2026 時事版',title:'貿易風雲',html:`<p>擲骰繞行世界貿易航線，搶答國貿模型題目，答對才能買下產業，抽時事卡看看 AI、關稅與自由貿易協定如何改變你的資金。</p><p><b>幾隊一起玩？</b></p><div class="cnt">${[2,3,4].map(n=>`<button data-n="${n}" class="${n===setupN?'sel':''}" aria-pressed="${n===setupN}">${n} 隊</button>`).join('')}</div><p><b>玩多久？</b></p><div class="cnt">${[15,20,30,0].map(m=>`<button data-m="${m}" class="${m===setupM?'sel':''}" aria-pressed="${m===setupM}">${m?m+' 分鐘':'不限時'}</button>`).join('')}</div><div class="names">${[...Array(setupN)].map((_,i)=>`<label>${pawnf(i)}<input id="nm${i}" maxlength="12" value="${esc($('nm'+i)?.value||names[i])}" aria-label="第 ${i+1} 隊名稱"></label>`).join('')}</div>`,acts:[{t:'開始遊戲',fn:start},...(old?[{t:'繼續上一局',ghost:1,fn:()=>resume(old)}]:[])]});
   $('dlg').onclick=e=>{const b=e.target.closest('[data-n]');if(b){setupN=+b.dataset.n;SFX.click();draw()}const m=e.target.closest('[data-m]');if(m){setupM=+m.dataset.m;SFX.click();draw()}};
   draw();
 }
@@ -452,7 +451,8 @@ function resume(d){
 function start(){
   const ps=[...Array(setupN)].map((_,i)=>({n:($('nm'+i).value.trim()||`第 ${i+1} 隊`).slice(0,12),cash:1500,pos:0,jail:0,out:0}));
   $('dlg').onclick=null;
-  S={phase:'play',view:S.view,players:ps,own:{},turn:0,pot:0,log:['遊戲開始！每隊起始資金 1500。'],deck:shuffle([...C.keys()]),di:0,dice:[3,4],qi:{},left:setupM?setupM*60:null};
+  const first=Math.floor(Math.random()*ps.length);
+  S={phase:'play',view:S.view,players:ps,own:{},turn:first,first,fresh:1,cool:null,pot:0,log:[`遊戲開始！抽籤由 ${ps[first].n} 先走。每隊起始資金 1500。`],deck:shuffle([...C.keys()]),di:0,dice:[3,4],qi:{},left:setupM?setupM*60:null};
   close();$('board').innerHTML='';render();save();intro();SFX.good();$('roll')?.focus({preventScroll:true});
 }
 
@@ -471,7 +471,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.act==='reset'){v.rz=0;v.tilt=46;if(!v.d3){v.d3=1;setTimeout(placePawns,950)}applyView();SFX.click()}
   if(b.dataset.act==='snd'){v.snd=(v.snd??1)?0:1;applyView();SFX.click()}
   const idle=!busy&&$('ov').hidden;
-  if(b.dataset.act==='end'&&S.phase==='play'&&idle)confirmDo('現在結算排名？','這一局會立刻結束，無法再繼續。','結算',over);
+  if(b.dataset.act==='end'&&S.phase==='play'&&idle)S.fresh||S.left===0?confirmDo('現在結算排名？',S.fresh?'每隊走的次數相同，可以直接結算。這一局會結束，無法再繼續。':'這一輪還沒打完，前面的隊伍會多走一次。確定要立刻結算？','結算',over):confirmDo('打完這一輪就結算？','等每一隊都走過相同次數，再自動公布排名。','最後一輪',()=>{S.left=0;log('最後一輪！打完就結算。');close();render();save()});
   if(b.dataset.act==='setup'&&idle)S.phase==='play'?confirmDo('確定要重新開始？','目前這一局的資金和產業都會清掉。','重新開始',()=>{saved=null;store();setup()}):setup();
 });
 document.addEventListener('keydown',e=>{if(e.key===' '&&$('ov').hidden&&S.phase==='play'&&e.target.tagName!=='BUTTON'){e.preventDefault();roll()}});
